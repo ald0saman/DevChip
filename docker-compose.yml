@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: devchip-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-devchip}
+      POSTGRES_USER: ${POSTGRES_USER:-devchip}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devchip_local_dev}
+    volumes:
+      - devchip_pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-devchip} -d ${POSTGRES_DB:-devchip}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: ./backend
+    container_name: devchip-app
+    expose:
+      - "3000"
+    environment:
+      PORT: 3000
+      DATABASE_URL: ${DATABASE_URL:-postgres://devchip:devchip_local_dev@db:5432/devchip}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    container_name: devchip-web
+    ports:
+      - "${APP_PORT:-8080}:80"
+    depends_on:
+      - app
+
+volumes:
+  devchip_pgdata:

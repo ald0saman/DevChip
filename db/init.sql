@@ -1,0 +1,2 @@
+-- DevChip PostgreSQL initialization placeholder.
+-- Schema tables (chips, github_cache, quiz_questions) will be added in issue #2.
