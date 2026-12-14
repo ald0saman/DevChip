@@ -2,6 +2,7 @@
 
 const TAB_NAMES = ['forge', 'gallery', 'stats'];
 let lastFocusedElement = null;
+let gallerySearchTimer = null;
 const forgeState = {
   validatedProfile: null,
   questions: [],
@@ -58,6 +59,10 @@ function switchTab(targetTab) {
     if (panel) {
       panel.hidden = !isActive;
     }
+  }
+
+  if (targetTab === 'gallery') {
+    loadGalleryChips();
   }
 }
 
@@ -608,6 +613,153 @@ async function handleForgeProfileSubmit(event) {
   }
 }
 
+async function loadGalleryChips() {
+  const grid = document.getElementById('gallery-grid');
+  const statusEl = document.getElementById('gallery-status');
+  const emptyEl = document.getElementById('gallery-empty');
+  const searchInput = document.getElementById('gallery-search');
+  const raritySelect = document.getElementById('gallery-rarity');
+
+  if (!grid || !statusEl || !emptyEl) {
+    return;
+  }
+
+  const q = searchInput ? searchInput.value.trim() : '';
+  const rarity = raritySelect ? raritySelect.value : 'ALL';
+
+  statusEl.textContent = 'MEMUAT DATA GALERI...';
+  statusEl.hidden = false;
+  emptyEl.hidden = true;
+  grid.innerHTML = '';
+
+  try {
+    const params = new URLSearchParams({ rarity, q });
+    const response = await fetch(`/api/chips?${params.toString()}`, { method: 'GET' });
+    const data = await response.json();
+
+    if (!response.ok || !data || !Array.isArray(data.chips)) {
+      throw new Error('Failed to load gallery');
+    }
+
+    statusEl.hidden = true;
+
+    if (data.chips.length === 0) {
+      emptyEl.hidden = false;
+      return;
+    }
+
+    grid.innerHTML = '';
+    for (const card of data.chips) {
+      const rarityKey = ['Rare', 'Epic', 'Legendary', 'Mythic'].includes(card.rarity) ? card.rarity : 'Rare';
+      const article = document.createElement('article');
+      article.className = 'mini-card';
+      article.innerHTML = `
+        <div>
+          <div class="devchip-header rarity-${rarityKey}">
+            <span>${escapeHtml(rarityKey.toUpperCase())}</span>
+            <span>VIBE ${Number(card.vibe_score) || 45}</span>
+          </div>
+          <div class="p-4 space-y-2">
+            <div>
+              <h3 class="font-heading text-lg font-bold truncate">${escapeHtml(card.display_name)}</h3>
+              <p class="font-mono text-xs text-neutral-600 truncate">@${escapeHtml(card.github_username)}</p>
+            </div>
+            <p class="font-mono text-xs font-bold truncate">${escapeHtml(card.primary_stack)}</p>
+            <p class="text-xs font-semibold text-neutral-600 truncate">${escapeHtml(card.archetype_title)}</p>
+          </div>
+        </div>
+        <div class="px-4 pb-4 pt-2 border-t-2 border-neutral-900 flex items-center justify-between gap-2 bg-neutral-100">
+          <button type="button" class="btn btn-secondary btn-sm gallery-preview-btn">
+            Preview
+          </button>
+          <button type="button" class="btn btn-primary btn-sm gallery-upvote-btn">
+            ▲ Upvote (<span class="upvote-count">${Number(card.upvotes) || 0}</span>)
+          </button>
+        </div>
+      `;
+
+      const previewBtn = article.querySelector('.gallery-preview-btn');
+      if (previewBtn) {
+        previewBtn.addEventListener('click', () => openChipPreviewModal(card.slug));
+      }
+
+      const upvoteBtn = article.querySelector('.gallery-upvote-btn');
+      if (upvoteBtn) {
+        upvoteBtn.addEventListener('click', () => handleUpvoteChip(card.slug, upvoteBtn));
+      }
+
+      grid.appendChild(article);
+    }
+  } catch (_err) {
+    grid.innerHTML = '';
+    emptyEl.hidden = true;
+    statusEl.innerHTML = '';
+    const errText = document.createElement('span');
+    errText.textContent = 'Gagal mengambil data dari server. Klik Muat Ulang. ';
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'btn btn-secondary btn-sm ml-2';
+    retryBtn.textContent = 'Muat Ulang';
+    retryBtn.addEventListener('click', loadGalleryChips);
+    statusEl.appendChild(errText);
+    statusEl.appendChild(retryBtn);
+    statusEl.hidden = false;
+  }
+}
+
+async function openChipPreviewModal(slug) {
+  try {
+    const response = await fetch(`/api/chips/${encodeURIComponent(slug)}`, { method: 'GET' });
+    const data = await response.json();
+    if (!response.ok || !data || !data.card) {
+      showToast('Gagal memuat detail kartu DevChip.', 'error');
+      return;
+    }
+    openModal(`DEVCHIP #${data.card.slug}`, renderDevChipCard(data.card));
+  } catch (_err) {
+    showToast('Koneksi gagal saat membuka pratinjau kartu.', 'error');
+  }
+}
+
+async function handleUpvoteChip(slug, buttonEl) {
+  if (!buttonEl || buttonEl.disabled) {
+    return;
+  }
+  const countEl = buttonEl.querySelector('.upvote-count');
+  buttonEl.disabled = true;
+
+  try {
+    const response = await fetch(`/api/chips/${encodeURIComponent(slug)}/upvote`, {
+      method: 'POST'
+    });
+    const data = await response.json();
+    if (!response.ok || !data || !data.card) {
+      showToast('Gagal mencatat upvote.', 'error');
+      return;
+    }
+    if (countEl) {
+      countEl.textContent = String(Number(data.card.upvotes) || 0);
+    }
+    showToast('Upvote tercatat!', 'success');
+  } catch (_err) {
+    showToast('Koneksi gagal saat mencatat upvote.', 'error');
+  } finally {
+    buttonEl.disabled = false;
+  }
+}
+
+function resetGalleryFilters() {
+  const searchInput = document.getElementById('gallery-search');
+  const raritySelect = document.getElementById('gallery-rarity');
+  if (searchInput) {
+    searchInput.value = '';
+  }
+  if (raritySelect) {
+    raritySelect.value = 'ALL';
+  }
+  loadGalleryChips();
+}
+
 function bindEvents() {
   const tabButtons = document.querySelectorAll('[role="tab"][data-tab]');
   for (const btn of tabButtons) {
@@ -689,6 +841,24 @@ function bindEvents() {
   if (resetBtn) {
     resetBtn.addEventListener('click', resetForgeFlow);
   }
+
+  const gallerySearch = document.getElementById('gallery-search');
+  if (gallerySearch) {
+    gallerySearch.addEventListener('input', () => {
+      window.clearTimeout(gallerySearchTimer);
+      gallerySearchTimer = window.setTimeout(loadGalleryChips, 250);
+    });
+  }
+
+  const galleryRarity = document.getElementById('gallery-rarity');
+  if (galleryRarity) {
+    galleryRarity.addEventListener('change', loadGalleryChips);
+  }
+
+  const galleryResetBtn = document.getElementById('gallery-reset-btn');
+  if (galleryResetBtn) {
+    galleryResetBtn.addEventListener('click', resetGalleryFilters);
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -708,5 +878,6 @@ window.DevChipUI = {
   closeModal,
   checkDatabaseHealth,
   renderRadarSvg,
-  renderDevChipCard
+  renderDevChipCard,
+  loadGalleryChips
 };
