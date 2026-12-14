@@ -58,6 +58,107 @@ app.get('/api/quiz', async (_req, res) => {
   }
 });
 
+const VALID_RARITIES = new Set(['Rare', 'Epic', 'Legendary', 'Mythic']);
+const SLUG_REGEX = /^[a-z0-9-]{1,40}$/;
+
+app.get('/api/chips', async (req, res) => {
+  try {
+    const rawRarity = typeof req.query.rarity === 'string' ? req.query.rarity.trim() : 'ALL';
+    const rarity = rawRarity === '' ? 'ALL' : rawRarity;
+    if (rarity !== 'ALL' && !VALID_RARITIES.has(rarity)) {
+      return res.status(400).json({ error: 'Filter rarity tidak valid.' });
+    }
+
+    const rawSearch = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+    const conditions = [];
+    const params = [];
+
+    if (rarity !== 'ALL') {
+      params.push(rarity);
+      conditions.push(`rarity = $${params.length}`);
+    }
+
+    if (rawSearch) {
+      const escapedSearch = rawSearch.replace(/[\\%_]/g, '\\$&');
+      params.push(`%${escapedSearch}%`);
+      const idx = params.length;
+      conditions.push(
+        `(display_name ILIKE $${idx} OR github_username ILIKE $${idx} OR primary_stack ILIKE $${idx} OR archetype_title ILIKE $${idx})`
+      );
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const result = await pool.query(
+      `SELECT id, slug, display_name, github_username, github_avatar, github_repos,
+              primary_stack, archetype_key, archetype_title, archetype_tagline,
+              rarity, vibe_score, stats, traits, upvotes, views, created_at
+       FROM chips
+       ${whereClause}
+       ORDER BY created_at DESC
+       LIMIT 48;`,
+      params
+    );
+
+    return res.status(200).json({ chips: result.rows });
+  } catch (_err) {
+    return res.status(500).json({ error: 'Gagal mengambil daftar kartu DevChip.' });
+  }
+});
+
+app.get('/api/chips/:slug', async (req, res) => {
+  try {
+    const slug = typeof req.params.slug === 'string' ? req.params.slug.trim() : '';
+    if (!SLUG_REGEX.test(slug)) {
+      return res.status(400).json({ error: 'Format slug kartu tidak valid.' });
+    }
+
+    const result = await pool.query(
+      `UPDATE chips
+       SET views = views + 1
+       WHERE slug = $1
+       RETURNING id, slug, display_name, github_username, github_avatar, github_repos,
+                 primary_stack, archetype_key, archetype_title, archetype_tagline,
+                 rarity, vibe_score, stats, traits, upvotes, views, created_at;`,
+      [slug]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Kartu DevChip tidak ditemukan.' });
+    }
+
+    return res.status(200).json({ card: result.rows[0] });
+  } catch (_err) {
+    return res.status(500).json({ error: 'Gagal memuat detail kartu DevChip.' });
+  }
+});
+
+app.post('/api/chips/:slug/upvote', async (req, res) => {
+  try {
+    const slug = typeof req.params.slug === 'string' ? req.params.slug.trim() : '';
+    if (!SLUG_REGEX.test(slug)) {
+      return res.status(400).json({ error: 'Format slug kartu tidak valid.' });
+    }
+
+    const result = await pool.query(
+      `UPDATE chips
+       SET upvotes = upvotes + 1
+       WHERE slug = $1
+       RETURNING id, slug, display_name, github_username, github_avatar, github_repos,
+                 primary_stack, archetype_key, archetype_title, archetype_tagline,
+                 rarity, vibe_score, stats, traits, upvotes, views, created_at;`,
+      [slug]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Kartu DevChip tidak ditemukan.' });
+    }
+
+    return res.status(200).json({ card: result.rows[0] });
+  } catch (_err) {
+    return res.status(500).json({ error: 'Gagal mencatat upvote kartu.' });
+  }
+});
+
 app.post('/api/chips', async (req, res) => {
   try {
     const result = await createChipCard(req.body, { pool });
