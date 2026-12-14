@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const { pool, waitForDatabase } = require('./db');
+const { fetchGithubProfile } = require('./githubService');
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -20,6 +21,27 @@ app.get('/api/health', async (_req, res) => {
     res.status(500).json({
       status: 'error',
       database: 'disconnected'
+    });
+  }
+});
+
+app.get('/api/github', (_req, res) => {
+  res.status(400).json({ error: 'Format username GitHub tidak valid.' });
+});
+
+app.get('/api/github/:username', async (req, res) => {
+  try {
+    const result = await fetchGithubProfile(req.params.username, { pool });
+    if (result.error) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    return res.status(200).json({
+      source: result.source,
+      profile: result.profile
+    });
+  } catch (_err) {
+    return res.status(500).json({
+      error: 'Terjadi kesalahan server saat memvalidasi profil GitHub.'
     });
   }
 });
