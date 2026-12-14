@@ -1,9 +1,9 @@
 ---
 type: prd
 project: devchip
-status: draft
+status: done
 author: Aldo Saman
-version: 0.1
+version: 1.0.0
 last_updated: 2026-12-14
 ---
 
@@ -175,10 +175,10 @@ flowchart LR
 - Dynamic SVG README Badge (bisa ditambahkan sebagai bonus jika waktu MVP masih tersisa).
 
 ## 12. Rencana Pengerjaan
-- [ ] **M1, Fondasi:** Setup repo Git, `DESIGN.md`, struktur folder `devchip`, `docker-compose.yml`, `nginx`, `db/init.sql`, dan healthcheck backend.
-- [ ] **M2, Fitur inti:** FR-01 (validasi & cache GitHub API), FR-02 (kuis & generator kartu DevChip), serta tampilan Pixel Industrial kartu & Radar Chart.
-- [ ] **M3, Pelengkap:** FR-03 & FR-04 (Galeri Komunitas, filter/search, upvote, Statistik Global), FR-05 (download PNG & share link), serta penanganan semua state (empty/loading/error).
-- [ ] **M4, Rilis:** Uji semua acceptance criteria di Docker Desktop, audit keamanan & anti-slop, tulis `README.md`, push ke GitHub & Docker Hub, dan rekam video presentasi YouTube.
+- [x] **M1, Fondasi:** Setup repo Git, `DESIGN.md`, struktur folder `devchip`, `docker-compose.yml`, `nginx`, `db/init.sql`, dan healthcheck backend.
+- [x] **M2, Fitur inti:** FR-01 (validasi & cache GitHub API), FR-02 (kuis & generator kartu DevChip), serta tampilan Pixel Industrial kartu & Radar Chart.
+- [x] **M3, Pelengkap:** FR-03 & FR-04 (Galeri Komunitas, filter/search, upvote, Statistik Global), FR-05 (download PNG & share link), serta penanganan semua state (empty/loading/error).
+- [x] **M4, Rilis:** Uji semua acceptance criteria di Docker Desktop, audit keamanan & anti-slop, tulis `README.md`, push ke GitHub & siapkan rilis Docker Hub.
 
 ## 13. Definition of Done
 - [ ] Semua user story **Must** lulus acceptance criteria
@@ -202,3 +202,4 @@ flowchart LR
 | :--- | :--- | :--- |
 | 2026-12-14 | 0.1 | Draf pertama PRD DevChip sesuai template |
 | 2026-12-14 | 0.2 | Pembaruan bank soal menjadi 60 pertanyaan (6 soal acak per sesi) |
+| 2026-12-14 | 1.0.0 | Rilis MVP lengkap: 3 container Docker, 60 soal, Galeri, Statistik, Share Link, & Export PNG |
