@@ -2,6 +2,9 @@
 
 const TAB_NAMES = ['forge', 'gallery', 'stats'];
 let lastFocusedElement = null;
+const forgeState = {
+  validatedProfile: null
+};
 
 /**
  * Escape HTML special characters before inserting dynamic text into the DOM.
@@ -122,6 +125,149 @@ async function checkDatabaseHealth() {
   }
 }
 
+function buildFallbackAvatarDataUri(label) {
+  const initial = escapeHtml((label || 'D').trim().charAt(0).toUpperCase() || 'D');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#FF4D00"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="monospace" font-size="28" font-weight="700" fill="#141413">${initial}</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+function showForgeError(message) {
+  const banner = document.getElementById('forge-error-banner');
+  if (!banner) {
+    return;
+  }
+  banner.textContent = `[ERROR] ${message}`;
+  banner.hidden = false;
+}
+
+function clearForgeError() {
+  const banner = document.getElementById('forge-error-banner');
+  if (!banner) {
+    return;
+  }
+  banner.textContent = '';
+  banner.hidden = true;
+}
+
+function renderValidatedProfilePreview({ displayName, primaryStack, source, profile }) {
+  const badgeEl = document.getElementById('forge-preview-badge');
+  const metaEl = document.getElementById('forge-preview-meta');
+  const container = document.getElementById('forge-preview-content');
+  if (!container) {
+    return;
+  }
+
+  if (badgeEl) {
+    badgeEl.textContent = 'VERIFIED';
+  }
+  if (metaEl) {
+    metaEl.textContent = source === 'cache' ? 'SOURCE: CACHE' : 'SOURCE: GITHUB';
+  }
+
+  const fallbackAvatar = buildFallbackAvatarDataUri(displayName || profile.username);
+  const avatarSrc = profile.avatar ? escapeHtml(profile.avatar) : fallbackAvatar;
+
+  container.innerHTML = `
+    <div class="space-y-4">
+      <div class="flex items-center gap-4 p-3 border-2 border-neutral-900 bg-neutral-100 rounded-sm">
+        <img
+          src="${avatarSrc}"
+          alt="Avatar GitHub ${escapeHtml(profile.username)}"
+          width="64"
+          height="64"
+          class="avatar-frame"
+          onerror="this.onerror=null;this.src='${fallbackAvatar}';"
+        />
+        <div class="min-w-0">
+          <p class="font-heading text-lg font-bold truncate">${escapeHtml(displayName)}</p>
+          <p class="font-mono text-xs text-neutral-600 truncate">@${escapeHtml(profile.username)}</p>
+          <p class="font-mono text-xs font-semibold mt-1">
+            ${escapeHtml(primaryStack)} | ${Number(profile.repos) || 0} REPO PUBLIK
+          </p>
+        </div>
+      </div>
+      <div class="success-banner">
+        Profil GitHub tervalidasi. Siap lanjut ke kuis 6 pertanyaan (hadir di issue berikutnya).
+      </div>
+    </div>
+  `;
+}
+
+async function handleForgeProfileSubmit(event) {
+  event.preventDefault();
+  clearForgeError();
+
+  const nameInput = document.getElementById('forge-display-name');
+  const usernameInput = document.getElementById('forge-github-username');
+  const stackInput = document.getElementById('forge-stack');
+  const submitBtn = document.getElementById('forge-validate-btn');
+
+  if (!nameInput || !usernameInput || !stackInput || !submitBtn) {
+    return;
+  }
+
+  const displayName = nameInput.value.trim();
+  const rawUsername = usernameInput.value.trim().replace(/^@+/, '');
+  const primaryStack = stackInput.value.trim();
+
+  if (!displayName) {
+    showForgeError('Nama tampilan wajib diisi.');
+    nameInput.focus();
+    return;
+  }
+  if (!rawUsername) {
+    showForgeError('Username GitHub wajib diisi.');
+    usernameInput.focus();
+    return;
+  }
+  if (!primaryStack) {
+    showForgeError('Tech stack utama wajib diisi.');
+    stackInput.focus();
+    return;
+  }
+
+  submitBtn.disabled = true;
+  const originalHtml = submitBtn.innerHTML;
+  submitBtn.textContent = 'MEMVALIDASI GITHUB...';
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 5000);
+
+  try {
+    const response = await fetch(`/api/github/${encodeURIComponent(rawUsername)}`, {
+      method: 'GET',
+      signal: controller.signal
+    });
+    const data = await response.json();
+
+    if (!response.ok || !data || !data.profile) {
+      showForgeError((data && data.error) || 'Gagal memvalidasi username GitHub.');
+      usernameInput.focus();
+      return;
+    }
+
+    forgeState.validatedProfile = {
+      displayName,
+      primaryStack,
+      source: data.source,
+      profile: data.profile
+    };
+
+    renderValidatedProfilePreview(forgeState.validatedProfile);
+    showToast(`Profil @${data.profile.username} tervalidasi!`, 'success');
+  } catch (_err) {
+    showForgeError('Koneksi ke GitHub lambat atau server offline. Coba lagi.');
+    usernameInput.focus();
+  } finally {
+    window.clearTimeout(timeoutId);
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = originalHtml;
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
+  }
+}
+
 function bindEvents() {
   const tabButtons = document.querySelectorAll('[role="tab"][data-tab]');
   for (const btn of tabButtons) {
@@ -156,6 +302,24 @@ function bindEvents() {
       closeModal();
     }
   });
+
+  const forgeForm = document.getElementById('forge-profile-form');
+  if (forgeForm) {
+    forgeForm.addEventListener('submit', handleForgeProfileSubmit);
+  }
+
+  const stackInput = document.getElementById('forge-stack');
+  const presetChips = document.querySelectorAll('.preset-chip[data-stack]');
+  for (const chip of presetChips) {
+    chip.addEventListener('click', () => {
+      if (stackInput) {
+        stackInput.value = chip.dataset.stack;
+      }
+      for (const other of presetChips) {
+        other.classList.toggle('is-active', other === chip);
+      }
+    });
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -167,6 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window.DevChipUI = {
+  state: forgeState,
   escapeHtml,
   showToast,
   switchTab,
