@@ -3,9 +3,223 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DevChip</title>
+    <title>DevChip | Pixel Industrial Developer Card</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              primary: '#FF4D00',
+              'primary-hover': '#E04300',
+              secondary: '#1D4ED8',
+              'neutral-50': '#FFFFFF',
+              'neutral-100': '#F4F3EE',
+              'neutral-200': '#E8E6DF',
+              'neutral-400': '#A8A69E',
+              'neutral-600': '#575650',
+              'neutral-900': '#141413',
+              success: '#008A56',
+              warning: '#D97706',
+              error: '#DC2626',
+              info: '#0284C7'
+            },
+            fontFamily: {
+              pixel: ['Silkscreen', 'JetBrains Mono', 'monospace'],
+              heading: ['Space Grotesk', 'system-ui', 'sans-serif'],
+              body: ['Space Grotesk', 'system-ui', 'sans-serif'],
+              mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
+            },
+            boxShadow: {
+              'hard-sm': '2px 2px 0px #141413',
+              'hard-md': '4px 4px 0px #141413',
+              'hard-lg': '6px 6px 0px #141413'
+            }
+          }
+        }
+      };
+    </script>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+    <script src="app.js" defer></script>
   </head>
   <body>
-    <h1>DevChip Booting</h1>
+    <header class="topbar">
+      <div class="app-container topbar-inner">
+        <a href="#forge" class="brand-mark" data-tab-link="forge">
+          <span class="brand-chip-icon" aria-hidden="true">
+            <i data-lucide="cpu" class="w-4 h-4"></i>
+          </span>
+          <span>DEVCHIP</span>
+        </a>
+
+        <nav class="tablist" role="tablist" aria-label="Navigasi utama DevChip">
+          <button
+            type="button"
+            id="tab-btn-forge"
+            class="tab-btn"
+            role="tab"
+            aria-selected="true"
+            aria-controls="tab-forge"
+            data-tab="forge"
+          >
+            <i data-lucide="hammer" class="w-4 h-4" aria-hidden="true"></i>
+            <span>Forge</span>
+          </button>
+          <button
+            type="button"
+            id="tab-btn-gallery"
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            aria-controls="tab-gallery"
+            data-tab="gallery"
+          >
+            <i data-lucide="layout-grid" class="w-4 h-4" aria-hidden="true"></i>
+            <span>Galeri</span>
+          </button>
+          <button
+            type="button"
+            id="tab-btn-stats"
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            aria-controls="tab-stats"
+            data-tab="stats"
+          >
+            <i data-lucide="bar-chart-2" class="w-4 h-4" aria-hidden="true"></i>
+            <span>Statistik</span>
+          </button>
+        </nav>
+
+        <div id="db-status-pill" class="status-pill" role="status" aria-live="polite">
+          <i data-lucide="database" class="w-3.5 h-3.5" aria-hidden="true"></i>
+          <span id="db-status-text">DB: MEMUAT...</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-container py-6 sm:py-8">
+      <section class="mb-6 pb-4 border-b-2 border-neutral-900">
+        <h1 class="font-heading text-2xl sm:text-[2rem] font-bold tracking-tight leading-tight">
+          Cetak Kartu Microchip Developer Anda
+        </h1>
+        <p class="mt-2 text-neutral-600 max-w-2xl">
+          Validasi akun GitHub, jawab 6 skenario vibe coding, dan simpan kartu DevChip ke galeri PostgreSQL.
+        </p>
+      </section>
+
+      <section
+        id="tab-forge"
+        role="tabpanel"
+        aria-labelledby="tab-btn-forge"
+        class="forge-grid"
+      >
+        <div class="chip-panel">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <span class="pixel-badge">STEP 01: FORGE</span>
+            <span class="font-mono text-xs text-neutral-600">SHELL SIAP</span>
+          </div>
+          <h2 class="font-heading text-xl font-bold mb-2">Panel Identitas &amp; Kuis</h2>
+          <p class="text-neutral-600 mb-4">
+            Formulir validasi GitHub dan kuis 6 pertanyaan acak akan terpasang di panel ini.
+          </p>
+          <div class="empty-box">
+            <p class="font-mono text-sm text-neutral-900 font-semibold">
+              Menunggu integrasi form GitHub dan kuis.
+            </p>
+          </div>
+        </div>
+
+        <aside class="chip-panel">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <span class="pixel-badge">PREVIEW</span>
+            <span class="font-mono text-xs text-neutral-600">SAMPLE CHIP</span>
+          </div>
+          <h2 class="font-heading text-xl font-bold mb-2">Pratinjau Kartu DevChip</h2>
+          <div class="empty-box">
+            <p class="font-mono text-sm text-neutral-900 font-semibold">
+              Kartu microchip dan Radar Chart tampil di sini setelah profil tervalidasi.
+            </p>
+          </div>
+        </aside>
+      </section>
+
+      <section
+        id="tab-gallery"
+        role="tabpanel"
+        aria-labelledby="tab-btn-gallery"
+        hidden
+      >
+        <div class="chip-panel">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <span class="pixel-badge">GALERI KOMUNITAS</span>
+            <span class="font-mono text-xs text-neutral-600">POSTGRESQL</span>
+          </div>
+          <h2 class="font-heading text-xl font-bold mb-4">Jelajahi Kartu Developer</h2>
+          <div class="empty-box">
+            <p class="font-mono text-sm text-neutral-900 font-semibold">
+              Daftar kartu, filter rarity, pencarian, dan upvote akan dimuat di tab ini.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="tab-stats"
+        role="tabpanel"
+        aria-labelledby="tab-btn-stats"
+        hidden
+      >
+        <div class="chip-panel">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <span class="pixel-badge">STATISTIK GLOBAL</span>
+            <span class="font-mono text-xs text-neutral-600">TELEMETRY</span>
+          </div>
+          <h2 class="font-heading text-xl font-bold mb-4">Ringkasan Data DevChip</h2>
+          <div class="empty-box">
+            <p class="font-mono text-sm text-neutral-900 font-semibold">
+              KPI total kartu, total upvote, dan distribusi archetype akan dimuat di tab ini.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-container py-6 mt-6 border-t-2 border-neutral-900 text-xs font-mono text-neutral-600">
+      <span>DEVCHIP FIELD UNIT // NGINX + EXPRESS + POSTGRESQL 16</span>
+    </footer>
+
+    <div
+      id="chip-modal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+      hidden
+    >
+      <div class="modal-dialog">
+        <div class="flex items-center justify-between gap-3 mb-4 pb-3 border-b-2 border-neutral-900">
+          <h2 id="modal-title" class="font-heading text-lg font-bold">Detail DevChip</h2>
+          <button
+            type="button"
+            id="modal-close-btn"
+            class="btn btn-secondary btn-sm"
+            aria-label="Tutup modal"
+          >
+            <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
   </body>
 </html>
