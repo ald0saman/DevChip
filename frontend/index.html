@@ -222,12 +222,24 @@
               <span class="pixel-badge">STEP 03: SELESAI</span>
               <span class="font-mono text-xs text-neutral-600">TERSIMPAN DI DB</span>
             </div>
-            <h2 class="font-heading text-xl font-bold mb-3">Kartu DevChip Berhasil Dicetak</h2>
+            <h2 class="font-heading text-xl font-bold mb-3">Kartu DevChip Siap Dibagikan</h2>
             <div id="forge-success-banner" class="success-banner mb-4"></div>
-            <button type="button" id="forge-reset-btn" class="btn btn-secondary w-full">
-              <i data-lucide="rotate-ccw" class="w-4 h-4" aria-hidden="true"></i>
-              <span>Buat Kartu Baru</span>
-            </button>
+            <div class="space-y-3">
+              <button type="button" id="forge-download-btn" class="btn btn-primary w-full">
+                <i data-lucide="download" class="w-4 h-4" aria-hidden="true"></i>
+                <span>Download PNG</span>
+              </button>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" id="forge-copy-link-btn" class="btn btn-secondary w-full">
+                  <i data-lucide="link" class="w-4 h-4" aria-hidden="true"></i>
+                  <span>Salin Link</span>
+                </button>
+                <button type="button" id="forge-reset-btn" class="btn btn-ghost w-full">
+                  <i data-lucide="rotate-ccw" class="w-4 h-4" aria-hidden="true"></i>
+                  <span>Buat Kartu Baru</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -305,16 +317,54 @@
         aria-labelledby="tab-btn-stats"
         hidden
       >
-        <div class="chip-panel">
-          <div class="flex items-center justify-between gap-2 mb-4">
-            <span class="pixel-badge">STATISTIK GLOBAL</span>
-            <span class="font-mono text-xs text-neutral-600">TELEMETRY</span>
+        <div class="chip-panel space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b-2 border-neutral-900">
+            <div>
+              <span class="pixel-badge mb-2">STATISTIK GLOBAL</span>
+              <h2 class="font-heading text-xl font-bold">Ringkasan Data DevChip</h2>
+            </div>
+            <button type="button" id="stats-refresh-btn" class="btn btn-primary btn-sm">
+              <i data-lucide="refresh-cw" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Refresh Data</span>
+            </button>
           </div>
-          <h2 class="font-heading text-xl font-bold mb-4">Ringkasan Data DevChip</h2>
-          <div class="empty-box">
+
+          <div id="stats-status" class="font-mono text-sm text-neutral-600" hidden></div>
+
+          <div class="stats-kpi-grid">
+            <div class="kpi-box">
+              <p class="font-mono text-xs text-neutral-600 mb-1">TOTAL KARTU DICETAK</p>
+              <p id="stat-total-cards" class="kpi-value">--</p>
+            </div>
+            <div class="kpi-box">
+              <p class="font-mono text-xs text-neutral-600 mb-1">TOTAL UPVOTE</p>
+              <p id="stat-total-upvotes" class="kpi-value">--</p>
+            </div>
+            <div class="kpi-box">
+              <p class="font-mono text-xs text-neutral-600 mb-1">TOTAL VIEWS</p>
+              <p id="stat-total-views" class="kpi-value">--</p>
+            </div>
+            <div class="kpi-box">
+              <p class="font-mono text-xs text-neutral-600 mb-1">RATA-RATA VIBE SCORE</p>
+              <p id="stat-avg-vibe" class="kpi-value">--</p>
+            </div>
+          </div>
+
+          <div id="stats-empty" class="empty-box" hidden>
             <p class="font-mono text-sm text-neutral-900 font-semibold">
-              KPI total kartu, total upvote, dan distribusi archetype akan dimuat di tab ini.
+              Belum ada data kartu tercatat di PostgreSQL.
             </p>
+          </div>
+
+          <div id="stats-breakdown" class="stats-breakdown-grid">
+            <div class="kpi-box">
+              <h3 class="font-heading text-base font-bold mb-3">Distribusi Archetype</h3>
+              <div id="stats-archetypes" class="space-y-3"></div>
+            </div>
+            <div class="kpi-box">
+              <h3 class="font-heading text-base font-bold mb-3">Distribusi Rarity</h3>
+              <div id="stats-rarities" class="space-y-3"></div>
+            </div>
           </div>
         </div>
       </section>
