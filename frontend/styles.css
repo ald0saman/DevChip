@@ -423,6 +423,168 @@ select:disabled {
   flex-shrink: 0;
 }
 
+/* Quiz Wizard */
+.quiz-progress-track {
+  width: 100%;
+  height: 12px;
+  background-color: var(--color-neutral-200);
+  border: 2px solid var(--color-neutral-900);
+  border-radius: var(--radius-none);
+  overflow: hidden;
+}
+
+.quiz-progress-fill {
+  height: 100%;
+  background-color: var(--color-primary);
+  border-radius: var(--radius-none);
+  transition: width var(--motion-snap);
+}
+
+.quiz-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-3);
+  text-align: left;
+  background-color: var(--color-neutral-50);
+  color: var(--color-neutral-900);
+  border: 2px solid var(--color-neutral-900);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--motion-snap), background-color var(--motion-snap), box-shadow var(--motion-snap);
+}
+
+.quiz-option:hover {
+  background-color: var(--color-neutral-200);
+}
+
+.quiz-option.is-selected {
+  background-color: var(--color-primary);
+  color: var(--color-neutral-900);
+  font-weight: 700;
+}
+
+.quiz-option:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.quiz-option-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  font-family: var(--font-pixel);
+  font-size: 0.75rem;
+  background-color: var(--color-neutral-200);
+  border: 1.5px solid var(--color-neutral-900);
+  border-radius: var(--radius-xs);
+}
+
+.quiz-option.is-selected .quiz-option-key {
+  background-color: var(--color-neutral-50);
+}
+
+/* DevChip Microchip Card */
+.devchip-shell {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.chip-pins {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  padding: 20px 0;
+  flex-shrink: 0;
+}
+
+.chip-pin {
+  width: 10px;
+  height: 14px;
+  background-color: var(--color-neutral-400);
+  border-top: 2px solid var(--color-neutral-900);
+  border-bottom: 2px solid var(--color-neutral-900);
+}
+
+.chip-pins-left .chip-pin {
+  border-left: 2px solid var(--color-neutral-900);
+}
+
+.chip-pins-right .chip-pin {
+  border-right: 2px solid var(--color-neutral-900);
+}
+
+.devchip-card {
+  flex: 1 1 auto;
+  min-width: 0;
+  background-color: var(--color-neutral-50);
+  border: 2px solid var(--color-neutral-900);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.devchip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 2px solid var(--color-neutral-900);
+  font-family: var(--font-pixel);
+  font-size: 0.75rem;
+}
+
+.rarity-Rare {
+  background-color: var(--color-secondary);
+  color: var(--color-neutral-50);
+}
+
+.rarity-Epic {
+  background-color: var(--color-success);
+  color: var(--color-neutral-50);
+}
+
+.rarity-Legendary {
+  background-color: var(--color-warning);
+  color: var(--color-neutral-900);
+}
+
+.rarity-Mythic {
+  background-color: var(--color-primary);
+  color: var(--color-neutral-900);
+}
+
+.archetype-box {
+  background-color: var(--color-neutral-200);
+  border: 2px solid var(--color-neutral-900);
+  border-radius: var(--radius-xs);
+  padding: var(--space-3);
+}
+
+.stat-bar-track {
+  flex: 1 1 auto;
+  height: 10px;
+  background-color: var(--color-neutral-200);
+  border: 1.5px solid var(--color-neutral-900);
+  border-radius: var(--radius-none);
+  overflow: hidden;
+}
+
+.stat-bar-fill {
+  height: 100%;
+  background-color: var(--color-secondary);
+  border-radius: var(--radius-none);
+}
+
 /* Forge Layout */
 .forge-grid {
   display: grid;
