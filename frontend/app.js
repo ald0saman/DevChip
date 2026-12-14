@@ -3,7 +3,11 @@
 const TAB_NAMES = ['forge', 'gallery', 'stats'];
 let lastFocusedElement = null;
 const forgeState = {
-  validatedProfile: null
+  validatedProfile: null,
+  questions: [],
+  answers: new Map(),
+  currentIndex: 0,
+  printedCard: null
 };
 
 /**
@@ -149,6 +153,341 @@ function clearForgeError() {
   banner.hidden = true;
 }
 
+function renderRadarSvg(stats) {
+  const axes = [
+    { key: 'vibe', label: 'VIBE' },
+    { key: 'debug', label: 'DEBUG' },
+    { key: 'speed', label: 'SPEED' },
+    { key: 'architecture', label: 'ARCH' },
+    { key: 'caffeine', label: 'CAFF' }
+  ];
+  const cx = 120;
+  const cy = 105;
+  const maxR = 68;
+  const labelR = 88;
+
+  const getPoint = (index, ratio) => {
+    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / axes.length;
+    return [cx + Math.cos(angle) * maxR * ratio, cy + Math.sin(angle) * maxR * ratio];
+  };
+
+  const rings = [0.33, 0.66, 1]
+    .map((ratio) => {
+      const pts = axes.map((_, i) => getPoint(i, ratio).map((n) => n.toFixed(1)).join(',')).join(' ');
+      return `<polygon points="${pts}" fill="none" stroke="#A8A69E" stroke-width="1" />`;
+    })
+    .join('');
+
+  const spokes = axes
+    .map((_, i) => {
+      const [x, y] = getPoint(i, 1);
+      return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#A8A69E" stroke-width="1" />`;
+    })
+    .join('');
+
+  const dataCoords = axes.map((axis, i) => {
+    const val = Math.max(0, Math.min(100, Number(stats && stats[axis.key]) || 45));
+    return getPoint(i, val / 100);
+  });
+  const dataPoints = dataCoords.map((pt) => pt.map((n) => n.toFixed(1)).join(',')).join(' ');
+  const dots = dataCoords
+    .map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="#141413" />`)
+    .join('');
+
+  const labels = axes
+    .map((axis, i) => {
+      const angle = -Math.PI / 2 + (i * 2 * Math.PI) / axes.length;
+      const x = cx + Math.cos(angle) * labelR;
+      const y = cy + Math.sin(angle) * labelR;
+      return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#141413">${axis.label}</text>`;
+    })
+    .join('');
+
+  return `
+    <svg viewBox="0 0 240 210" class="w-full max-w-[240px] mx-auto block" role="img" aria-label="Radar chart 5 statistik developer">
+      ${rings}
+      ${spokes}
+      <polygon points="${dataPoints}" fill="rgba(255, 77, 0, 0.22)" stroke="#FF4D00" stroke-width="2.5" />
+      ${dots}
+      ${labels}
+    </svg>
+  `;
+}
+
+function renderDevChipCard(card) {
+  const rarity = ['Rare', 'Epic', 'Legendary', 'Mythic'].includes(card.rarity) ? card.rarity : 'Rare';
+  const fallbackAvatar = buildFallbackAvatarDataUri(card.display_name || card.github_username);
+  const avatarSrc = card.github_avatar ? escapeHtml(card.github_avatar) : fallbackAvatar;
+  const stats = card.stats || {};
+  const traits = Array.isArray(card.traits) ? card.traits.slice(0, 3) : [];
+
+  const statRows = [
+    ['VIBE', stats.vibe],
+    ['DEBUG', stats.debug],
+    ['SPEED', stats.speed],
+    ['ARCH', stats.architecture],
+    ['CAFF', stats.caffeine]
+  ]
+    .map(([label, rawVal]) => {
+      const val = Math.max(45, Math.min(99, Number(rawVal) || 45));
+      return `
+        <div class="flex items-center gap-2 text-xs font-mono">
+          <span class="w-12 font-bold">${label}</span>
+          <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${val}%"></div></div>
+          <span class="w-7 text-right font-bold">${val}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  const traitBadges = traits
+    .map((trait) => `<span class="pixel-badge">${escapeHtml(trait)}</span>`)
+    .join('');
+
+  const pinsHtml = '<span class="chip-pin"></span>'.repeat(6);
+
+  return `
+    <div class="devchip-shell" id="devchip-card-capture">
+      <div class="chip-pins chip-pins-left" aria-hidden="true">${pinsHtml}</div>
+      <article class="devchip-card">
+        <div class="devchip-header rarity-${rarity}">
+          <span>${escapeHtml(rarity.toUpperCase())}</span>
+          <span>VIBE ${Number(card.vibe_score) || 45}</span>
+        </div>
+        <div class="p-4 space-y-3">
+          <div class="flex items-center gap-3">
+            <img
+              src="${avatarSrc}"
+              alt="Avatar ${escapeHtml(card.display_name)}"
+              width="64"
+              height="64"
+              class="avatar-frame"
+              onerror="this.onerror=null;this.src='${fallbackAvatar}';"
+            />
+            <div class="min-w-0">
+              <h3 class="font-heading text-lg font-bold leading-tight truncate">${escapeHtml(card.display_name)}</h3>
+              <p class="font-mono text-xs text-neutral-600 truncate">@${escapeHtml(card.github_username)} · ${Number(card.github_repos) || 0} repos</p>
+              <p class="font-mono text-xs font-bold mt-1 truncate">${escapeHtml(card.primary_stack)}</p>
+            </div>
+          </div>
+
+          <div class="archetype-box">
+            <p class="font-pixel text-xs font-bold">${escapeHtml(card.archetype_title)}</p>
+            <p class="text-xs text-neutral-600 mt-1">${escapeHtml(card.archetype_tagline)}</p>
+          </div>
+
+          <div>${renderRadarSvg(stats)}</div>
+
+          <div class="space-y-1.5">${statRows}</div>
+
+          <div class="flex flex-wrap gap-1.5 pt-1">${traitBadges}</div>
+
+          <div class="pt-2 border-t-2 border-neutral-900 flex items-center justify-between text-xs font-mono text-neutral-600">
+            <span>CHIP #${escapeHtml(card.slug)}</span>
+            <span>▲ ${Number(card.upvotes) || 0}</span>
+          </div>
+        </div>
+      </article>
+      <div class="chip-pins chip-pins-right" aria-hidden="true">${pinsHtml}</div>
+    </div>
+  `;
+}
+
+function showForgePanel(stepName) {
+  const panels = {
+    profile: document.getElementById('forge-step-profile'),
+    quiz: document.getElementById('forge-step-quiz'),
+    done: document.getElementById('forge-step-done')
+  };
+  for (const [key, el] of Object.entries(panels)) {
+    if (el) {
+      el.hidden = key !== stepName;
+    }
+  }
+}
+
+function renderQuizQuestion() {
+  const questions = forgeState.questions;
+  const idx = forgeState.currentIndex;
+  const q = questions[idx];
+  if (!q) {
+    return;
+  }
+
+  const counterEl = document.getElementById('quiz-counter');
+  const fillEl = document.getElementById('quiz-progress-fill');
+  const catEl = document.getElementById('quiz-category-badge');
+  const textEl = document.getElementById('quiz-question-text');
+  const listEl = document.getElementById('quiz-options-list');
+  const nextBtn = document.getElementById('quiz-next-btn');
+  const errEl = document.getElementById('quiz-error-banner');
+
+  if (errEl) {
+    errEl.hidden = true;
+    errEl.textContent = '';
+  }
+  if (counterEl) {
+    counterEl.textContent = `${idx + 1} / ${questions.length}`;
+  }
+  if (fillEl) {
+    fillEl.style.width = `${((idx + 1) / questions.length) * 100}%`;
+  }
+  if (catEl) {
+    catEl.textContent = q.category.toUpperCase();
+  }
+  if (textEl) {
+    textEl.textContent = q.question;
+  }
+
+  const selectedOptId = forgeState.answers.get(q.id) || '';
+
+  if (listEl) {
+    listEl.innerHTML = '';
+    for (const opt of q.options) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `quiz-option ${selectedOptId === opt.id ? 'is-selected' : ''}`.trim();
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', selectedOptId === opt.id ? 'true' : 'false');
+      btn.innerHTML = `
+        <span class="quiz-option-key">${escapeHtml(opt.id.toUpperCase())}</span>
+        <span class="text-sm leading-snug">${escapeHtml(opt.text)}</span>
+      `;
+      btn.addEventListener('click', () => {
+        forgeState.answers.set(q.id, opt.id);
+        renderQuizQuestion();
+      });
+      listEl.appendChild(btn);
+    }
+  }
+
+  if (nextBtn) {
+    nextBtn.disabled = !selectedOptId;
+    nextBtn.textContent = idx === questions.length - 1 ? 'Cetak DevChip' : 'Lanjut';
+  }
+}
+
+async function startQuizStep() {
+  const response = await fetch('/api/quiz', { method: 'GET' });
+  const data = await response.json();
+  if (!response.ok || !data || !Array.isArray(data.questions) || data.questions.length !== 6) {
+    throw new Error((data && data.error) || 'Gagal memuat 6 pertanyaan kuis.');
+  }
+
+  forgeState.questions = data.questions;
+  forgeState.answers = new Map();
+  forgeState.currentIndex = 0;
+  showForgePanel('quiz');
+  renderQuizQuestion();
+}
+
+async function submitQuizAnswers() {
+  const nextBtn = document.getElementById('quiz-next-btn');
+  const errEl = document.getElementById('quiz-error-banner');
+  const previewContent = document.getElementById('forge-preview-content');
+  const badgeEl = document.getElementById('forge-preview-badge');
+  const metaEl = document.getElementById('forge-preview-meta');
+  const successBanner = document.getElementById('forge-success-banner');
+
+  if (!forgeState.validatedProfile || !nextBtn) {
+    return;
+  }
+
+  const answers = forgeState.questions.map((q) => ({
+    questionId: q.id,
+    optionId: forgeState.answers.get(q.id)
+  }));
+
+  nextBtn.disabled = true;
+  nextBtn.textContent = 'MENCETAK CHIP...';
+  if (errEl) {
+    errEl.hidden = true;
+  }
+
+  try {
+    const response = await fetch('/api/chips', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        displayName: forgeState.validatedProfile.displayName,
+        githubUsername: forgeState.validatedProfile.profile.username,
+        primaryStack: forgeState.validatedProfile.primaryStack,
+        answers
+      })
+    });
+    const data = await response.json();
+
+    if (!response.ok || !data || !data.card) {
+      if (errEl) {
+        errEl.textContent = `[ERROR] ${(data && data.error) || 'Gagal mencetak kartu DevChip.'}`;
+        errEl.hidden = false;
+      }
+      nextBtn.disabled = false;
+      nextBtn.textContent = 'Cetak DevChip';
+      return;
+    }
+
+    forgeState.printedCard = data.card;
+    window.history.replaceState(null, '', `/?chip=${encodeURIComponent(data.card.slug)}`);
+
+    if (badgeEl) {
+      badgeEl.textContent = data.card.rarity.toUpperCase();
+    }
+    if (metaEl) {
+      metaEl.textContent = `CHIP #${data.card.slug}`;
+    }
+    if (previewContent) {
+      previewContent.innerHTML = renderDevChipCard(data.card);
+    }
+    if (successBanner) {
+      successBanner.textContent = `DevChip #${data.card.slug} berhasil dicetak dan disimpan ke PostgreSQL.`;
+    }
+
+    showForgePanel('done');
+    showToast(`DevChip #${data.card.slug} berhasil dicetak!`, 'success');
+  } catch (_err) {
+    if (errEl) {
+      errEl.textContent = '[ERROR] Koneksi ke server gagal saat mencetak kartu.';
+      errEl.hidden = false;
+    }
+    nextBtn.disabled = false;
+    nextBtn.textContent = 'Cetak DevChip';
+  }
+}
+
+function resetForgeFlow() {
+  forgeState.validatedProfile = null;
+  forgeState.questions = [];
+  forgeState.answers = new Map();
+  forgeState.currentIndex = 0;
+  forgeState.printedCard = null;
+  window.history.replaceState(null, '', '/');
+
+  const form = document.getElementById('forge-profile-form');
+  if (form) {
+    form.reset();
+  }
+  const badgeEl = document.getElementById('forge-preview-badge');
+  const metaEl = document.getElementById('forge-preview-meta');
+  const previewContent = document.getElementById('forge-preview-content');
+  if (badgeEl) {
+    badgeEl.textContent = 'PREVIEW';
+  }
+  if (metaEl) {
+    metaEl.textContent = 'SAMPLE CHIP';
+  }
+  if (previewContent) {
+    previewContent.innerHTML = `
+      <div class="empty-box">
+        <p class="font-mono text-sm text-neutral-900 font-semibold">
+          Kartu microchip dan Radar Chart tampil di sini setelah profil tervalidasi.
+        </p>
+      </div>
+    `;
+  }
+  showForgePanel('profile');
+}
+
 function renderValidatedProfilePreview({ displayName, primaryStack, source, profile }) {
   const badgeEl = document.getElementById('forge-preview-badge');
   const metaEl = document.getElementById('forge-preview-meta');
@@ -254,6 +593,7 @@ async function handleForgeProfileSubmit(event) {
     };
 
     renderValidatedProfilePreview(forgeState.validatedProfile);
+    await startQuizStep();
     showToast(`Profil @${data.profile.username} tervalidasi!`, 'success');
   } catch (_err) {
     showForgeError('Koneksi ke GitHub lambat atau server offline. Coba lagi.');
@@ -320,6 +660,35 @@ function bindEvents() {
       }
     });
   }
+
+  const backBtn = document.getElementById('quiz-back-btn');
+  if (backBtn) {
+    backBtn.addEventListener('click', () => {
+      if (forgeState.currentIndex > 0) {
+        forgeState.currentIndex -= 1;
+        renderQuizQuestion();
+      } else {
+        showForgePanel('profile');
+      }
+    });
+  }
+
+  const nextBtn = document.getElementById('quiz-next-btn');
+  if (nextBtn) {
+    nextBtn.addEventListener('click', () => {
+      if (forgeState.currentIndex < forgeState.questions.length - 1) {
+        forgeState.currentIndex += 1;
+        renderQuizQuestion();
+      } else {
+        submitQuizAnswers();
+      }
+    });
+  }
+
+  const resetBtn = document.getElementById('forge-reset-btn');
+  if (resetBtn) {
+    resetBtn.addEventListener('click', resetForgeFlow);
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -337,5 +706,7 @@ window.DevChipUI = {
   switchTab,
   openModal,
   closeModal,
-  checkDatabaseHealth
+  checkDatabaseHealth,
+  renderRadarSvg,
+  renderDevChipCard
 };

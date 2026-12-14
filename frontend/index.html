@@ -122,74 +122,113 @@
         class="forge-grid"
       >
         <div class="chip-panel">
-          <div class="flex items-center justify-between gap-2 mb-4">
-            <span class="pixel-badge">STEP 01: FORGE</span>
-            <span class="font-mono text-xs text-neutral-600">PROFIL GITHUB</span>
-          </div>
-          <h2 class="font-heading text-xl font-bold mb-2">Panel Identitas &amp; Validasi GitHub</h2>
-          <p class="text-neutral-600 mb-4 text-sm">
-            Masukkan nama, username GitHub wajib, dan tech stack utama Anda.
-          </p>
-
-          <form id="forge-profile-form" class="space-y-4" novalidate>
-            <div>
-              <label for="forge-display-name" class="field-label">Nama Tampilan</label>
-              <input
-                type="text"
-                id="forge-display-name"
-                name="displayName"
-                class="field-input"
-                maxlength="80"
-                placeholder="Mis. Aldo Saman"
-                required
-              />
+          <div id="forge-step-profile">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <span class="pixel-badge">STEP 01: FORGE</span>
+              <span class="font-mono text-xs text-neutral-600">PROFIL GITHUB</span>
             </div>
+            <h2 class="font-heading text-xl font-bold mb-2">Panel Identitas &amp; Validasi GitHub</h2>
+            <p class="text-neutral-600 mb-4 text-sm">
+              Masukkan nama, username GitHub wajib, dan tech stack utama Anda.
+            </p>
 
-            <div>
-              <label for="forge-github-username" class="field-label">Username GitHub (Wajib)</label>
-              <div class="field-group">
-                <span class="field-prefix" aria-hidden="true">github.com/</span>
+            <form id="forge-profile-form" class="space-y-4" novalidate>
+              <div>
+                <label for="forge-display-name" class="field-label">Nama Tampilan</label>
                 <input
                   type="text"
-                  id="forge-github-username"
-                  name="githubUsername"
-                  class="field-group-input"
-                  maxlength="40"
-                  placeholder="ald0saman"
-                  autocomplete="username"
+                  id="forge-display-name"
+                  name="displayName"
+                  class="field-input"
+                  maxlength="80"
+                  placeholder="Mis. Aldo Saman"
                   required
                 />
               </div>
-            </div>
 
-            <div>
-              <label for="forge-stack" class="field-label">Tech Stack Utama</label>
-              <input
-                type="text"
-                id="forge-stack"
-                name="primaryStack"
-                class="field-input mb-2"
-                maxlength="80"
-                placeholder="Mis. Node.js / Docker"
-                required
-              />
-              <div class="flex flex-wrap gap-2" role="group" aria-label="Preset Tech Stack">
-                <button type="button" class="preset-chip" data-stack="Node.js / Express">Node.js / Express</button>
-                <button type="button" class="preset-chip" data-stack="React / Next.js">React / Next.js</button>
-                <button type="button" class="preset-chip" data-stack="Python / FastAPI">Python / FastAPI</button>
-                <button type="button" class="preset-chip" data-stack="Docker / Cloud">Docker / Cloud</button>
-                <button type="button" class="preset-chip" data-stack="Laravel / PHP">Laravel / PHP</button>
-                <button type="button" class="preset-chip" data-stack="Go / Rust">Go / Rust</button>
+              <div>
+                <label for="forge-github-username" class="field-label">Username GitHub (Wajib)</label>
+                <div class="field-group">
+                  <span class="field-prefix" aria-hidden="true">github.com/</span>
+                  <input
+                    type="text"
+                    id="forge-github-username"
+                    name="githubUsername"
+                    class="field-group-input"
+                    maxlength="40"
+                    placeholder="ald0saman"
+                    autocomplete="username"
+                    required
+                  />
+                </div>
               </div>
+
+              <div>
+                <label for="forge-stack" class="field-label">Tech Stack Utama</label>
+                <input
+                  type="text"
+                  id="forge-stack"
+                  name="primaryStack"
+                  class="field-input mb-2"
+                  maxlength="80"
+                  placeholder="Mis. Node.js / Docker"
+                  required
+                />
+                <div class="flex flex-wrap gap-2" role="group" aria-label="Preset Tech Stack">
+                  <button type="button" class="preset-chip" data-stack="Node.js / Express">Node.js / Express</button>
+                  <button type="button" class="preset-chip" data-stack="React / Next.js">React / Next.js</button>
+                  <button type="button" class="preset-chip" data-stack="Python / FastAPI">Python / FastAPI</button>
+                  <button type="button" class="preset-chip" data-stack="Docker / Cloud">Docker / Cloud</button>
+                  <button type="button" class="preset-chip" data-stack="Laravel / PHP">Laravel / PHP</button>
+                  <button type="button" class="preset-chip" data-stack="Go / Rust">Go / Rust</button>
+                </div>
+              </div>
+
+              <div id="forge-error-banner" class="error-banner" role="alert" hidden></div>
+
+              <button type="submit" id="forge-validate-btn" class="btn btn-primary w-full">
+                <i data-lucide="shield-check" class="w-4 h-4" aria-hidden="true"></i>
+                <span>Validasi &amp; Mulai Kuis</span>
+              </button>
+            </form>
+          </div>
+
+          <div id="forge-step-quiz" hidden>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="pixel-badge">STEP 02: KUIS</span>
+              <span id="quiz-counter" class="font-mono text-xs font-bold">1 / 6</span>
             </div>
+            <div class="quiz-progress-track mb-4" aria-hidden="true">
+              <div id="quiz-progress-fill" class="quiz-progress-fill" style="width: 16.67%"></div>
+            </div>
+            <div class="mb-3">
+              <span id="quiz-category-badge" class="pixel-badge">KATEGORI</span>
+            </div>
+            <h2 id="quiz-question-text" class="font-heading text-lg font-bold mb-4"></h2>
+            <div id="quiz-options-list" class="space-y-3 mb-4" role="radiogroup" aria-labelledby="quiz-question-text"></div>
+            <div id="quiz-error-banner" class="error-banner mb-4" role="alert" hidden></div>
+            <div class="flex items-center justify-between gap-3">
+              <button type="button" id="quiz-back-btn" class="btn btn-secondary">
+                <span>Kembali</span>
+              </button>
+              <button type="button" id="quiz-next-btn" class="btn btn-primary flex-1" disabled>
+                <span>Lanjut</span>
+              </button>
+            </div>
+          </div>
 
-            <div id="forge-error-banner" class="error-banner" role="alert" hidden></div>
-
-            <button type="submit" id="forge-validate-btn" class="btn btn-primary w-full">
-              <i data-lucide="shield-check" class="w-4 h-4" aria-hidden="true"></i>
-              <span>Validasi &amp; Mulai Kuis</span>
+          <div id="forge-step-done" hidden>
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <span class="pixel-badge">STEP 03: SELESAI</span>
+              <span class="font-mono text-xs text-neutral-600">TERSIMPAN DI DB</span>
+            </div>
+            <h2 class="font-heading text-xl font-bold mb-3">Kartu DevChip Berhasil Dicetak</h2>
+            <div id="forge-success-banner" class="success-banner mb-4"></div>
+            <button type="button" id="forge-reset-btn" class="btn btn-secondary w-full">
+              <i data-lucide="rotate-ccw" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Buat Kartu Baru</span>
             </button>
-          </form>
+          </div>
         </div>
 
         <aside class="chip-panel">

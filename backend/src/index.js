@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const { pool, waitForDatabase } = require('./db');
 const { fetchGithubProfile } = require('./githubService');
+const { getRandomQuizQuestions, createChipCard } = require('./quizService');
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -42,6 +43,31 @@ app.get('/api/github/:username', async (req, res) => {
   } catch (_err) {
     return res.status(500).json({
       error: 'Terjadi kesalahan server saat memvalidasi profil GitHub.'
+    });
+  }
+});
+
+app.get('/api/quiz', async (_req, res) => {
+  try {
+    const data = await getRandomQuizQuestions(pool);
+    return res.status(200).json(data);
+  } catch (_err) {
+    return res.status(500).json({
+      error: 'Gagal memuat pertanyaan kuis dari database.'
+    });
+  }
+});
+
+app.post('/api/chips', async (req, res) => {
+  try {
+    const result = await createChipCard(req.body, { pool });
+    if (result.error) {
+      return res.status(result.status).json({ error: result.error });
+    }
+    return res.status(201).json({ card: result.card });
+  } catch (_err) {
+    return res.status(500).json({
+      error: 'Gagal mencetak kartu DevChip ke database.'
     });
   }
 });
