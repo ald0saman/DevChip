@@ -108,11 +108,11 @@ function evaluateAnswers(questionRows, answers, githubRepos = 0) {
   const questionMap = new Map(questionRows.map((row) => [Number(row.id), row]));
   const seenQuestionIds = new Set();
   const totals = {
-    vibe: 35,
-    debug: 35,
-    speed: 35,
-    architecture: 35,
-    caffeine: 35
+    vibe: 0,
+    debug: 0,
+    speed: 0,
+    architecture: 0,
+    caffeine: 0
   };
   const archetypeVotes = new Map(Object.keys(ARCHETYPES).map((key) => [key, 0]));
 
@@ -149,7 +149,8 @@ function evaluateAnswers(questionRows, answers, githubRepos = 0) {
   let statSum = 0;
 
   for (const key of STAT_KEYS) {
-    stats[key] = clampStat(totals[key] + repoBonus);
+    const scaled = 12 + Math.round(totals[key] * 0.68) + repoBonus;
+    stats[key] = clampStat(scaled);
     statSum += stats[key];
   }
 

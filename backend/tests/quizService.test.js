@@ -120,6 +120,10 @@ test('evaluateAnswers clamps stats to 45-99, caps repo bonus at +8, and breaks t
   ];
   const tieResult = evaluateAnswers(questions, tieAnswers, 10);
   assert.equal(tieResult.archetypeKey, 'midnight-architect');
+
+  const midAnswers = [1, 2, 3, 4, 5, 6].map((questionId) => ({ questionId, optionId: 'c' }));
+  const midResult = evaluateAnswers(questions, midAnswers, 10);
+  assert.ok(midResult.vibeScore > 45 && midResult.vibeScore < 90, `Expected mid-range score, got ${midResult.vibeScore}`);
 });
 
 test('evaluateAnswers and createChipCard reject < 6 answers or invalid inputs', async () => {
