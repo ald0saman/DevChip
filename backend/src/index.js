@@ -26,6 +26,41 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
+app.get('/api/stats', async (_req, res) => {
+  try {
+    const [summaryResult, archetypesResult, raritiesResult] = await Promise.all([
+      pool.query(
+        `SELECT
+           COUNT(*)::int AS total_cards,
+           COALESCE(SUM(upvotes), 0)::int AS total_upvotes,
+           COALESCE(SUM(views), 0)::int AS total_views,
+           COALESCE(ROUND(AVG(vibe_score)), 0)::int AS avg_vibe_score
+         FROM chips;`
+      ),
+      pool.query(
+        `SELECT archetype_key, MAX(archetype_title) AS archetype_title, COUNT(*)::int AS count
+         FROM chips
+         GROUP BY archetype_key
+         ORDER BY count DESC, archetype_key ASC;`
+      ),
+      pool.query(
+        `SELECT rarity, COUNT(*)::int AS count
+         FROM chips
+         GROUP BY rarity
+         ORDER BY count DESC, rarity ASC;`
+      )
+    ]);
+
+    return res.status(200).json({
+      summary: summaryResult.rows[0],
+      archetypes: archetypesResult.rows,
+      rarities: raritiesResult.rows
+    });
+  } catch (_err) {
+    return res.status(500).json({ error: 'Gagal memuat statistik global dari database.' });
+  }
+});
+
 app.get('/api/github', (_req, res) => {
   res.status(400).json({ error: 'Format username GitHub tidak valid.' });
 });
@@ -92,7 +127,14 @@ app.get('/api/chips', async (req, res) => {
       `SELECT id, slug, display_name, github_username, github_avatar, github_repos,
               primary_stack, archetype_key, archetype_title, archetype_tagline,
               rarity, vibe_score, stats, traits, upvotes, views, created_at
-       FROM chips
+       FROM (
+         SELECT DISTINCT ON (LOWER(github_username))
+                id, slug, display_name, github_username, github_avatar, github_repos,
+                primary_stack, archetype_key, archetype_title, archetype_tagline,
+                rarity, vibe_score, stats, traits, upvotes, views, created_at
+         FROM chips
+         ORDER BY LOWER(github_username), created_at DESC, id DESC
+       ) latest_per_user
        ${whereClause}
        ORDER BY created_at DESC
        LIMIT 48;`,

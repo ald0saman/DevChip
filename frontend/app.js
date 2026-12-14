@@ -63,6 +63,8 @@ function switchTab(targetTab) {
 
   if (targetTab === 'gallery') {
     loadGalleryChips();
+  } else if (targetTab === 'stats') {
+    loadGlobalStats();
   }
 }
 
@@ -707,6 +709,486 @@ async function loadGalleryChips() {
   }
 }
 
+async function copyCardLink(slug) {
+  const shareUrl = `${window.location.origin}/?chip=${encodeURIComponent(slug)}`;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(shareUrl);
+    } else {
+      const tempInput = document.createElement('input');
+      tempInput.value = shareUrl;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      tempInput.remove();
+    }
+    showToast('Link kartu disalin!', 'success');
+  } catch (_err) {
+    showToast('Gagal menyalin link kartu.', 'error');
+  }
+}
+
+function loadImageWithCors(url) {
+  return new Promise((resolve) => {
+    if (!url) {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = window.setTimeout(() => resolve(null), 3000);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
+function wrapCanvasText(ctx, text, maxWidth) {
+  const words = String(text || '').split(/\s+/);
+  const lines = [];
+  let line = '';
+
+  for (const word of words) {
+    const testLine = line ? `${line} ${word}` : word;
+    if (ctx.measureText(testLine).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = testLine;
+    }
+  }
+  if (line) {
+    lines.push(line);
+  }
+  return lines.slice(0, 3);
+}
+
+async function exportCardToPng(card) {
+  if (!card || !card.slug) {
+    return;
+  }
+
+  const canvas = document.createElement('canvas');
+  const width = 760;
+  const height = 980;
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    showToast('Browser tidak mendukung export PNG.', 'error');
+    return;
+  }
+
+  const rarityPalette = {
+    Rare: { bg: '#1D4ED8', fg: '#FFFFFF' },
+    Epic: { bg: '#008A56', fg: '#FFFFFF' },
+    Legendary: { bg: '#D97706', fg: '#141413' },
+    Mythic: { bg: '#FF4D00', fg: '#141413' }
+  };
+  const rarity = rarityPalette[card.rarity] ? card.rarity : 'Rare';
+  const headerColors = rarityPalette[rarity];
+
+  // Outer canvas background
+  ctx.fillStyle = '#F4F3EE';
+  ctx.fillRect(0, 0, width, height);
+
+  const cardX = 56;
+  const cardY = 36;
+  const cardW = width - 112;
+  const cardH = height - 72;
+
+  // Hard offset shadow
+  ctx.fillStyle = '#141413';
+  ctx.fillRect(cardX + 10, cardY + 10, cardW, cardH);
+
+  // Microchip pins (6 per side)
+  for (let i = 0; i < 6; i += 1) {
+    const pinY = cardY + 78 + i * 136;
+    ctx.fillStyle = '#A8A69E';
+    ctx.fillRect(cardX - 18, pinY, 18, 28);
+    ctx.fillRect(cardX + cardW, pinY, 18, 28);
+    ctx.strokeStyle = '#141413';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(cardX - 18, pinY, 18, 28);
+    ctx.strokeRect(cardX + cardW, pinY, 18, 28);
+  }
+
+  // Card body
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(cardX, cardY, cardW, cardH);
+  ctx.strokeStyle = '#141413';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(cardX, cardY, cardW, cardH);
+
+  // Header bar
+  const headerH = 56;
+  ctx.fillStyle = headerColors.bg;
+  ctx.fillRect(cardX, cardY, cardW, headerH);
+  ctx.strokeRect(cardX, cardY, cardW, headerH);
+
+  ctx.fillStyle = headerColors.fg;
+  ctx.font = '700 20px "JetBrains Mono", monospace';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(rarity.toUpperCase(), cardX + 24, cardY + headerH / 2);
+  const vibeText = `VIBE ${Number(card.vibe_score) || 45}`;
+  const vibeMetrics = ctx.measureText(vibeText);
+  ctx.fillText(vibeText, cardX + cardW - 24 - vibeMetrics.width, cardY + headerH / 2);
+
+  // Identity row + Avatar
+  const padX = cardX + 28;
+  const identityY = cardY + headerH + 26;
+  const avatarSize = 96;
+  const avatarImg = await loadImageWithCors(card.github_avatar);
+
+  if (avatarImg) {
+    ctx.drawImage(avatarImg, padX, identityY, avatarSize, avatarSize);
+  } else {
+    ctx.fillStyle = '#FF4D00';
+    ctx.fillRect(padX, identityY, avatarSize, avatarSize);
+    ctx.fillStyle = '#141413';
+    ctx.font = '700 44px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      String(card.display_name || card.github_username || 'D').charAt(0).toUpperCase(),
+      padX + avatarSize / 2,
+      identityY + avatarSize / 2 + 2
+    );
+    ctx.textAlign = 'left';
+  }
+  ctx.strokeStyle = '#141413';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(padX, identityY, avatarSize, avatarSize);
+
+  const textX = padX + avatarSize + 20;
+  ctx.fillStyle = '#141413';
+  ctx.font = '700 28px "Space Grotesk", sans-serif';
+  ctx.fillText(String(card.display_name || '').slice(0, 26), textX, identityY + 22);
+
+  ctx.fillStyle = '#575650';
+  ctx.font = '600 17px "JetBrains Mono", monospace';
+  ctx.fillText(
+    `@${String(card.github_username || '')} · ${Number(card.github_repos) || 0} repos`,
+    textX,
+    identityY + 52
+  );
+
+  ctx.fillStyle = '#141413';
+  ctx.font = '700 18px "JetBrains Mono", monospace';
+  ctx.fillText(String(card.primary_stack || '').slice(0, 34), textX, identityY + 80);
+
+  // Archetype box
+  const archY = identityY + avatarSize + 22;
+  const archW = cardW - 56;
+  const archH = 104;
+  ctx.fillStyle = '#E8E6DF';
+  ctx.fillRect(padX, archY, archW, archH);
+  ctx.strokeStyle = '#141413';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(padX, archY, archW, archH);
+
+  ctx.fillStyle = '#141413';
+  ctx.font = '700 18px "JetBrains Mono", monospace';
+  ctx.fillText(String(card.archetype_title || '').toUpperCase(), padX + 16, archY + 26);
+
+  ctx.fillStyle = '#575650';
+  ctx.font = '400 16px "Space Grotesk", sans-serif';
+  const taglineLines = wrapCanvasText(ctx, card.archetype_tagline, archW - 32);
+  taglineLines.forEach((line, index) => {
+    ctx.fillText(line, padX + 16, archY + 54 + index * 22);
+  });
+
+  // Radar Chart
+  const radarCx = width / 2;
+  const radarCy = archY + archH + 150;
+  const maxR = 105;
+  const stats = card.stats || {};
+  const axes = [
+    { key: 'vibe', label: 'VIBE' },
+    { key: 'debug', label: 'DEBUG' },
+    { key: 'speed', label: 'SPEED' },
+    { key: 'architecture', label: 'ARCH' },
+    { key: 'caffeine', label: 'CAFF' }
+  ];
+
+  const getRadarPoint = (index, ratio) => {
+    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / axes.length;
+    return [radarCx + Math.cos(angle) * maxR * ratio, radarCy + Math.sin(angle) * maxR * ratio];
+  };
+
+  for (const ratio of [0.33, 0.66, 1]) {
+    ctx.beginPath();
+    axes.forEach((_, i) => {
+      const [px, py] = getRadarPoint(i, ratio);
+      if (i === 0) {
+        ctx.moveTo(px, py);
+      } else {
+        ctx.lineTo(px, py);
+      }
+    });
+    ctx.closePath();
+    ctx.strokeStyle = '#A8A69E';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  axes.forEach((axis, i) => {
+    const [px, py] = getRadarPoint(i, 1);
+    ctx.beginPath();
+    ctx.moveTo(radarCx, radarCy);
+    ctx.lineTo(px, py);
+    ctx.strokeStyle = '#A8A69E';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / axes.length;
+    const lx = radarCx + Math.cos(angle) * (maxR + 28);
+    const ly = radarCy + Math.sin(angle) * (maxR + 24);
+    ctx.fillStyle = '#141413';
+    ctx.font = '700 15px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(axis.label, lx, ly);
+  });
+  ctx.textAlign = 'left';
+
+  ctx.beginPath();
+  const dataPoints = axes.map((axis, i) => {
+    const val = Math.max(0, Math.min(100, Number(stats[axis.key]) || 45));
+    return getRadarPoint(i, val / 100);
+  });
+  dataPoints.forEach(([px, py], i) => {
+    if (i === 0) {
+      ctx.moveTo(px, py);
+    } else {
+      ctx.lineTo(px, py);
+    }
+  });
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255, 77, 0, 0.22)';
+  ctx.fill();
+  ctx.strokeStyle = '#FF4D00';
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+
+  dataPoints.forEach(([px, py]) => {
+    ctx.beginPath();
+    ctx.arc(px, py, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#141413';
+    ctx.fill();
+  });
+
+  // 5 Stat bars
+  const barsY = radarCy + maxR + 48;
+  const barX = padX + 76;
+  const barW = archW - 126;
+  axes.forEach((axis, i) => {
+    const rowY = barsY + i * 32;
+    const val = Math.max(45, Math.min(99, Number(stats[axis.key]) || 45));
+    ctx.fillStyle = '#141413';
+    ctx.font = '700 15px "JetBrains Mono", monospace';
+    ctx.fillText(axis.label, padX, rowY + 8);
+
+    ctx.fillStyle = '#E8E6DF';
+    ctx.fillRect(barX, rowY, barW, 14);
+    ctx.fillStyle = '#1D4ED8';
+    ctx.fillRect(barX, rowY, (barW * val) / 100, 14);
+    ctx.strokeStyle = '#141413';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(barX, rowY, barW, 14);
+
+    ctx.fillStyle = '#141413';
+    ctx.textAlign = 'right';
+    ctx.fillText(String(val), padX + archW, rowY + 8);
+    ctx.textAlign = 'left';
+  });
+
+  // Traits
+  const traits = Array.isArray(card.traits) ? card.traits.slice(0, 3) : [];
+  let traitX = padX;
+  const traitY = barsY + 172;
+  ctx.font = '700 14px "JetBrains Mono", monospace';
+  for (const trait of traits) {
+    const label = String(trait).slice(0, 20);
+    const tw = ctx.measureText(label).width + 20;
+    ctx.fillStyle = '#E8E6DF';
+    ctx.fillRect(traitX, traitY, tw, 30);
+    ctx.strokeStyle = '#141413';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(traitX, traitY, tw, 30);
+    ctx.fillStyle = '#141413';
+    ctx.fillText(label, traitX + 10, traitY + 16);
+    traitX += tw + 10;
+  }
+
+  // Footer
+  const footerY = cardY + cardH - 46;
+  ctx.beginPath();
+  ctx.moveTo(padX, footerY - 12);
+  ctx.lineTo(padX + archW, footerY - 12);
+  ctx.strokeStyle = '#141413';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = '#575650';
+  ctx.font = '700 16px "JetBrains Mono", monospace';
+  ctx.fillText(`CHIP #${String(card.slug)}`, padX, footerY + 10);
+  const upText = `▲ ${Number(card.upvotes) || 0}`;
+  ctx.textAlign = 'right';
+  ctx.fillText(upText, padX + archW, footerY + 10);
+  ctx.textAlign = 'left';
+
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      showToast('Gagal membuat file PNG.', 'error');
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `devchip-${card.slug}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(`devchip-${card.slug}.png diunduh!`, 'success');
+  }, 'image/png');
+}
+
+async function loadGlobalStats() {
+  const statusEl = document.getElementById('stats-status');
+  const emptyEl = document.getElementById('stats-empty');
+  const breakdownEl = document.getElementById('stats-breakdown');
+  const totalCardsEl = document.getElementById('stat-total-cards');
+  const totalUpvotesEl = document.getElementById('stat-total-upvotes');
+  const totalViewsEl = document.getElementById('stat-total-views');
+  const avgVibeEl = document.getElementById('stat-avg-vibe');
+  const archetypesEl = document.getElementById('stats-archetypes');
+  const raritiesEl = document.getElementById('stats-rarities');
+
+  if (!statusEl || !totalCardsEl) {
+    return;
+  }
+
+  statusEl.textContent = 'MEMUAT...';
+  statusEl.hidden = false;
+  if (emptyEl) {
+    emptyEl.hidden = true;
+  }
+  totalCardsEl.textContent = '--';
+  totalUpvotesEl.textContent = '--';
+  totalViewsEl.textContent = '--';
+  avgVibeEl.textContent = '--';
+
+  try {
+    const response = await fetch('/api/stats', { method: 'GET' });
+    const data = await response.json();
+    if (!response.ok || !data || !data.summary) {
+      throw new Error('Failed to load stats');
+    }
+
+    const totalCards = Number(data.summary.total_cards) || 0;
+    totalCardsEl.textContent = String(totalCards);
+    totalUpvotesEl.textContent = String(Number(data.summary.total_upvotes) || 0);
+    totalViewsEl.textContent = String(Number(data.summary.total_views) || 0);
+    avgVibeEl.textContent = totalCards > 0 ? String(Number(data.summary.avg_vibe_score) || 0) : '--';
+    statusEl.hidden = true;
+
+    if (totalCards === 0) {
+      if (emptyEl) {
+        emptyEl.hidden = false;
+      }
+      if (breakdownEl) {
+        breakdownEl.hidden = true;
+      }
+      return;
+    }
+
+    if (breakdownEl) {
+      breakdownEl.hidden = false;
+    }
+
+    if (archetypesEl) {
+      archetypesEl.innerHTML = '';
+      for (const item of data.archetypes || []) {
+        const pct = Math.round(((Number(item.count) || 0) / totalCards) * 100);
+        const row = document.createElement('div');
+        row.innerHTML = `
+          <div class="flex justify-between text-xs font-mono font-semibold mb-1">
+            <span>${escapeHtml(item.archetype_title || item.archetype_key)}</span>
+            <span>${Number(item.count) || 0} (${pct}%)</span>
+          </div>
+          <div class="breakdown-track"><div class="breakdown-fill-primary" style="width:${pct}%"></div></div>
+        `;
+        archetypesEl.appendChild(row);
+      }
+    }
+
+    if (raritiesEl) {
+      raritiesEl.innerHTML = '';
+      for (const item of data.rarities || []) {
+        const pct = Math.round(((Number(item.count) || 0) / totalCards) * 100);
+        const row = document.createElement('div');
+        row.innerHTML = `
+          <div class="flex justify-between text-xs font-mono font-semibold mb-1">
+            <span>${escapeHtml(item.rarity)}</span>
+            <span>${Number(item.count) || 0} (${pct}%)</span>
+          </div>
+          <div class="breakdown-track"><div class="breakdown-fill-secondary" style="width:${pct}%"></div></div>
+        `;
+        raritiesEl.appendChild(row);
+      }
+    }
+  } catch (_err) {
+    statusEl.textContent = 'Gagal memuat statistik database.';
+    statusEl.hidden = false;
+  }
+}
+
+async function loadInitialChipFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const slug = (params.get('chip') || '').trim();
+  if (!slug) {
+    return;
+  }
+
+  switchTab('forge');
+  try {
+    const response = await fetch(`/api/chips/${encodeURIComponent(slug)}`, { method: 'GET' });
+    const data = await response.json();
+    if (!response.ok || !data || !data.card) {
+      showForgeError(`Kartu DevChip #${slug} tidak ditemukan (404).`);
+      return;
+    }
+
+    forgeState.printedCard = data.card;
+    const badgeEl = document.getElementById('forge-preview-badge');
+    const metaEl = document.getElementById('forge-preview-meta');
+    const previewContent = document.getElementById('forge-preview-content');
+    const successBanner = document.getElementById('forge-success-banner');
+
+    if (badgeEl) {
+      badgeEl.textContent = data.card.rarity.toUpperCase();
+    }
+    if (metaEl) {
+      metaEl.textContent = `CHIP #${data.card.slug}`;
+    }
+    if (previewContent) {
+      previewContent.innerHTML = renderDevChipCard(data.card);
+    }
+    if (successBanner) {
+      successBanner.textContent = `Menampilkan kartu DevChip #${data.card.slug} dari tautan unik.`;
+    }
+    showForgePanel('done');
+  } catch (_err) {
+    showForgeError('Gagal memuat kartu dari URL.');
+  }
+}
+
 async function openChipPreviewModal(slug) {
   try {
     const response = await fetch(`/api/chips/${encodeURIComponent(slug)}`, { method: 'GET' });
@@ -715,7 +1197,29 @@ async function openChipPreviewModal(slug) {
       showToast('Gagal memuat detail kartu DevChip.', 'error');
       return;
     }
-    openModal(`DEVCHIP #${data.card.slug}`, renderDevChipCard(data.card));
+    const modalHtml = `
+      <div class="space-y-4">
+        ${renderDevChipCard(data.card)}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button type="button" id="modal-download-btn" class="btn btn-primary w-full">
+            <span>Download PNG</span>
+          </button>
+          <button type="button" id="modal-copy-link-btn" class="btn btn-secondary w-full">
+            <span>Salin Link</span>
+          </button>
+        </div>
+      </div>
+    `;
+    openModal(`DEVCHIP #${data.card.slug}`, modalHtml);
+
+    const dlBtn = document.getElementById('modal-download-btn');
+    if (dlBtn) {
+      dlBtn.addEventListener('click', () => exportCardToPng(data.card));
+    }
+    const copyBtn = document.getElementById('modal-copy-link-btn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', () => copyCardLink(data.card.slug));
+    }
   } catch (_err) {
     showToast('Koneksi gagal saat membuka pratinjau kartu.', 'error');
   }
@@ -842,6 +1346,25 @@ function bindEvents() {
     resetBtn.addEventListener('click', resetForgeFlow);
   }
 
+  const forgeDownloadBtn = document.getElementById('forge-download-btn');
+  if (forgeDownloadBtn) {
+    forgeDownloadBtn.addEventListener('click', () => exportCardToPng(forgeState.printedCard));
+  }
+
+  const forgeCopyLinkBtn = document.getElementById('forge-copy-link-btn');
+  if (forgeCopyLinkBtn) {
+    forgeCopyLinkBtn.addEventListener('click', () => {
+      if (forgeState.printedCard) {
+        copyCardLink(forgeState.printedCard.slug);
+      }
+    });
+  }
+
+  const statsRefreshBtn = document.getElementById('stats-refresh-btn');
+  if (statsRefreshBtn) {
+    statsRefreshBtn.addEventListener('click', loadGlobalStats);
+  }
+
   const gallerySearch = document.getElementById('gallery-search');
   if (gallerySearch) {
     gallerySearch.addEventListener('input', () => {
@@ -867,6 +1390,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.lucide.createIcons();
   }
   checkDatabaseHealth();
+  loadInitialChipFromUrl();
 });
 
 window.DevChipUI = {
@@ -879,5 +1403,8 @@ window.DevChipUI = {
   checkDatabaseHealth,
   renderRadarSvg,
   renderDevChipCard,
-  loadGalleryChips
+  loadGalleryChips,
+  loadGlobalStats,
+  exportCardToPng,
+  copyCardLink
 };
