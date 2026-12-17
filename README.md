@@ -77,4 +77,4 @@ cd backend && node --test
 
 ## Video Presentasi YouTube
 
-- **URL Video Presentasi:** `[ISI_URL_VIDEO_YOUTUBE_DI_SINI]`
+- **URL Video Presentasi:** `https://youtu.be/yQDX8wCMaVU`
