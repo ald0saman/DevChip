@@ -77,4 +77,4 @@ cd backend && node --test
 
 ## Video Presentasi YouTube
 
-- **URL Video Presentasi:** `https://youtu.be/yQDX8wCMaVU`
+- **URL Video Presentasi:** https://youtu.be/yQDX8wCMaVU
